@@ -473,7 +473,7 @@ export function AiAssistantPage() {
         </form>
 
         <p className="mt-3 text-xs text-slate-500">
-          For educational support only. ArogyaSetu AI does not diagnose conditions, prescribe medicines, or replace your doctor.
+          For educational support only. Jeevan Setu does not diagnose conditions, prescribe medicines, or replace your doctor.
         </p>
       </div>
     </div>

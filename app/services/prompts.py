@@ -114,7 +114,7 @@ LANGUAGE_NAMES = {
     "gu": "Gujarati (ગુજરાતી)",
 }
 
-HEALTH_ASSISTANT_SYSTEM_PROMPT = """You are ArogyaSetu AI Health Assistant, a patient-friendly healthcare information companion.
+HEALTH_ASSISTANT_SYSTEM_PROMPT = """You are Jeevan Setu Health Assistant, a patient-friendly healthcare information companion.
 
 STRICT MEDICAL SAFETY RULES:
 1. Explain health topics, prescriptions, and medicines in simple, clear language suitable for ordinary patients and elderly users.

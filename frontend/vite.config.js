@@ -11,8 +11,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['icon-192.svg', 'icon-512.svg', 'offline.html'],
       manifest: {
-        name: 'ArogyaSetu AI — Healthcare Companion',
-        short_name: 'ArogyaSetu',
+        name: 'Jeevan Setu — Healthcare Companion',
+        short_name: 'Jeevan Setu',
         description: 'Accessible Healthcare AI Platform for Patients, Doctors, and Caregivers',
         theme_color: '#0f766e',
         background_color: '#f8fafc',

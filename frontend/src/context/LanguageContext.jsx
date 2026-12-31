@@ -4,7 +4,7 @@ const STORAGE_KEY = 'hc_language'
 
 const UI_STRINGS = {
   en: {
-    appName: 'ArogyaSetu AI',
+    appName: 'Jeevan Setu',
     dashboard: 'Dashboard',
     profile: 'My Profile',
     safetyChecker: 'Medicine Safety',
@@ -19,7 +19,7 @@ const UI_STRINGS = {
     welcomeBack: 'Welcome back',
   },
   hi: {
-    appName: 'आरोग्यसेतु AI',
+    appName: 'जीवन सेतु',
     dashboard: 'डैशबोर्ड',
     profile: 'मेरी प्रोफ़ाइल',
     safetyChecker: 'दवा सुरक्षा जांच',
@@ -34,7 +34,7 @@ const UI_STRINGS = {
     welcomeBack: 'वापसी पर स्वागत है',
   },
   gu: {
-    appName: 'આરોગ્યસેતુ AI',
+    appName: 'જીવન સેતુ',
     dashboard: 'ડેશબોર્ડ',
     profile: 'મારી પ્રોફાઇલ',
     safetyChecker: 'દવા સુરક્ષા તપાસ',

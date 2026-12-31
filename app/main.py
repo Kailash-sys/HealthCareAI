@@ -53,7 +53,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="Healthcare AI Platform",
+    title="Jeevan Setu",
     version="1.0.0",
     lifespan=lifespan,
 )

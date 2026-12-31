@@ -1,4 +1,4 @@
-# HealthCareAI (ArogyaSetu AI)
+# Jeevan Setu
 
 ## Fixed Medicine Knowledge Database (`data/medicine_database.csv`)
 

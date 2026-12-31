@@ -36,7 +36,7 @@ export function LoginPage() {
           </span>
           <div>
             <h1 className="text-2xl font-bold text-slate-900">Sign In</h1>
-            <p className="text-sm text-slate-600">ArogyaSetu AI Healthcare Platform</p>
+            <p className="text-sm text-slate-600">Jeevan Setu Healthcare Platform</p>
           </div>
         </div>
 
@@ -96,7 +96,7 @@ export function LoginPage() {
         </form>
 
         <p className="mt-6 text-center text-base text-slate-600">
-          New to ArogyaSetu AI?{' '}
+          New to Jeevan Setu?{' '}
           <Link to="/register" className="font-semibold text-teal-700 hover:underline">
             Create an account
           </Link>

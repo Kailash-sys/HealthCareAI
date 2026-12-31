@@ -6,7 +6,7 @@ load_dotenv()
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
-APP_NAME = "Healthcare AI Platform"
+APP_NAME = "Jeevan Setu"
 DATABASE_URL = os.getenv(
     "DATABASE_URL",
     "sqlite:///./healthcare.db"

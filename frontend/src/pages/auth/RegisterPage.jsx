@@ -68,7 +68,7 @@ export function RegisterPage() {
           </span>
           <div>
             <h1 className="text-2xl font-bold text-slate-900">Create Account</h1>
-            <p className="text-sm text-slate-600">Choose your role and register with ArogyaSetu AI</p>
+            <p className="text-sm text-slate-600">Choose your role and register with Jeevan Setu</p>
           </div>
         </div>
 

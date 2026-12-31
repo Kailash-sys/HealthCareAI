@@ -189,7 +189,7 @@ def delete_notification(current_user: AuthenticatedUser, notification_id: str) -
 def send_test_push_notification(current_user: AuthenticatedUser) -> dict[str, Any]:
     """Create a test notification and deliver a Web Push to the user's active devices."""
     supabase = get_supabase(access_token=current_user.access_token)
-    title = "ArogyaSetu AI — Test Reminder"
+    title = "Jeevan Setu — Test Reminder"
     body = "Push notifications are active on this device."
     action_url = "/caregiver" if current_user.role == "caregiver" else "/patient/reminders"
 

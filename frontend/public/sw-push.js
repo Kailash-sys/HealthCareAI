@@ -1,8 +1,8 @@
-/* Dedicated Web Push Service Worker for ArogyaSetu AI */
+/* Dedicated Web Push Service Worker for Jeevan Setu */
 
 self.addEventListener('push', (event) => {
   let payload = {
-    title: 'ArogyaSetu AI',
+    title: 'Jeevan Setu',
     body: 'You have a new medicine notification.',
     url: '/patient/reminders',
   }
