@@ -80,9 +80,23 @@ export function PrescriptionReaderPage() {
     setError('')
   }
 
+  const handleMedicineUpdated = (idx, updatedMed) => {
+    setActiveResult((prev) => {
+      if (!prev) return prev
+      const nextMeds = (prev.medicines || []).map((m, i) => (i === idx ? updatedMed : m))
+      return { ...prev, medicines: nextMeds }
+    })
+    setHistory((prev) =>
+      prev.map((rx) => {
+        if (rx.id !== activeResult?.prescription_id) return rx
+        const nextMeds = (rx.medicines || []).map((m, i) => (i === idx ? updatedMed : m))
+        return { ...rx, medicines: nextMeds }
+      })
+    )
+  }
+
   const medicines = activeResult?.medicines || []
   const unclearCount = medicines.filter((m) => m.is_unclear).length
-  const unverifiedCount = medicines.filter((m) => m.match_status !== 'verified').length
 
   return (
     <div className="space-y-6">
@@ -157,7 +171,7 @@ export function PrescriptionReaderPage() {
                 {unclearCount > 0 ? (
                   <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-950">
                     <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
-                    {unclearCount} Unclear Item(s) — Verify Handwriting
+                    {unclearCount} Unclear Item(s)
                   </span>
                 ) : (
                   <span className="inline-flex items-center gap-1 rounded-full bg-sky-100 px-3 py-1 text-xs font-bold text-sky-900">
@@ -229,22 +243,6 @@ export function PrescriptionReaderPage() {
               </div>
             </div>
 
-            {/* OCR / Verification Warnings */}
-            {(unclearCount > 0 || unverifiedCount > 0) && (
-              <StatusBanner type="warning" title="Handwriting &amp; Verification Notice">
-                {unclearCount > 0 && (
-                  <p>
-                    {unclearCount} medicine entry(ies) had unclear handwriting or low OCR confidence and were not auto-matched to avoid wrong medicine information.
-                  </p>
-                )}
-                {unverifiedCount > 0 && (
-                  <p>
-                    Some medicines have unverified or partial product matches. Always confirm the exact brand, strength, and dose with your doctor or pharmacist.
-                  </p>
-                )}
-              </StatusBanner>
-            )}
-
             {/* Expandable Medicine Cards */}
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -267,6 +265,8 @@ export function PrescriptionReaderPage() {
                       key={`${item.medicine_name}-${idx}`}
                       item={item}
                       index={idx}
+                      prescriptionId={activeResult.prescription_id}
+                      onMedicineUpdated={handleMedicineUpdated}
                       defaultExpanded={idx === 0}
                     />
                   ))}

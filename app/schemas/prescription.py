@@ -1,9 +1,15 @@
 from __future__ import annotations
 
-from typing import Any
-from pydantic import BaseModel, Field
+from typing import Any, Literal
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.schemas.medicine_knowledge import MedicineAIExplanation
+
+VerificationStatusLiteral = Literal[
+    "pending_verification",
+    "verified",
+    "correction_required",
+]
 
 
 class PrescribedInstructions(BaseModel):
@@ -37,6 +43,37 @@ class PrescriptionMedicineItem(BaseModel):
     match_status: str = "unverified"
     verification_warnings: list[str] = Field(default_factory=list)
     ai_explanation: MedicineAIExplanation | None = None
+
+    # Phase 4: Patient medicine verification & audit fields
+    verification_status: VerificationStatusLiteral = "pending_verification"
+    verified_by: str | None = None
+    verified_at: str | None = None
+    patient_corrected: bool = False
+    correction_notes: str | None = None
+    original_ocr_snapshot: dict[str, Any] | None = None
+
+
+class PrescriptionMedicineVerifyRequest(BaseModel):
+    """Patient review, correction, and verification payload for a single extracted medicine."""
+    model_config = ConfigDict(extra="forbid")
+
+    action: Literal["verify", "request_correction"] = "verify"
+    medicine_name: str | None = Field(default=None, min_length=1, max_length=200)
+    dosage: str | None = Field(default=None, max_length=200)
+    frequency: str | None = Field(default=None, max_length=200)
+    duration: str | None = Field(default=None, max_length=200)
+    instructions: str | None = Field(default=None, max_length=500)
+    extracted_strength: str | None = Field(default=None, max_length=100)
+    extracted_dosage_form: str | None = Field(default=None, max_length=100)
+    correction_notes: str | None = Field(default=None, max_length=500)
+
+
+class PrescriptionMedicineVerifyResponse(BaseModel):
+    success: bool = True
+    message: str
+    prescription_id: str
+    medicine_index: int
+    medicine: PrescriptionMedicineItem
 
 
 class PrescriptionUploadResponse(BaseModel):

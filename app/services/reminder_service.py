@@ -128,20 +128,24 @@ def get_prescription_candidates(
     rx = _validate_prescription_link(supabase, patient_id, prescription_id)
 
     candidates: list[dict[str, Any]] = []
-    for med in rx.get("medicines") or []:
+    for idx, med in enumerate(rx.get("medicines") or []):
         dosage_parts = [
             str(med.get("dosage") or "").strip(),
             str(med.get("frequency") or "").strip(),
             str(med.get("duration") or "").strip(),
         ]
         prescribed_dose = " | ".join(p for p in dosage_parts if p and p.upper() != "UNCLEAR") or None
+        ver_status = str(med.get("verification_status") or "pending_verification")
         candidates.append({
+            "medicine_index": idx,
             "medicine_name": str(med.get("medicine_name") or "").strip(),
             "strength": med.get("extracted_strength"),
             "dosage_form": med.get("extracted_dosage_form"),
             "prescribed_dose": prescribed_dose,
             "instructions": med.get("instructions") if str(med.get("instructions") or "").upper() != "UNCLEAR" else None,
             "is_unclear": bool(med.get("is_unclear", False)),
+            "verification_status": ver_status,
+            "can_prefill": ver_status == "verified",
         })
 
     return {
@@ -161,7 +165,22 @@ def create_reminder(
     patient_id = resolve_authorized_patient_id(supabase, current_user, payload.patient_id)
 
     if payload.prescription_id:
-        _validate_prescription_link(supabase, patient_id, payload.prescription_id)
+        rx = _validate_prescription_link(supabase, patient_id, payload.prescription_id)
+        rx_meds = rx.get("medicines") or []
+        target_name = " ".join(payload.medicine_name.lower().split())
+        matching_verified = any(
+            str(m.get("verification_status") or "pending_verification") == "verified"
+            and " ".join(str(m.get("medicine_name") or "").lower().split()) == target_name
+            for m in rx_meds
+        )
+        if not matching_verified:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=(
+                    "Only patient-verified prescription medicines can be used to create "
+                    "prescription-linked reminders. Please verify the medicine first."
+                ),
+            )
 
     insert_data = {
         "patient_id": patient_id,

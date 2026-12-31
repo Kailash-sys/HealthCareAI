@@ -22,6 +22,9 @@ MEDICINE_API_TIMEOUT = float(os.getenv("MEDICINE_API_TIMEOUT", "15"))
 INDIAN_MEDICINE_DATA_FILE = Path(
     os.getenv("INDIAN_MEDICINE_DATA_FILE", str(BASE_DIR / "data" / "indian_medicine_data.csv"))
 )
+FIXED_MEDICINE_DATABASE_FILE = Path(
+    os.getenv("FIXED_MEDICINE_DATABASE_FILE", str(BASE_DIR / "data" / "medicine_database.csv"))
+)
 
 EMA_CLIENT_ID = os.getenv("EMA_CLIENT_ID", "")
 EMA_CLIENT_SECRET = os.getenv("EMA_CLIENT_SECRET", "")

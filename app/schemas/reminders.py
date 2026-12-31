@@ -212,12 +212,15 @@ class DoseHistoryResponse(BaseModel):
 
 
 class PrescriptionReminderCandidate(BaseModel):
+    medicine_index: int = 0
     medicine_name: str
     strength: str | None = None
     dosage_form: str | None = None
     prescribed_dose: str | None = None
     instructions: str | None = None
     is_unclear: bool = False
+    verification_status: str = "pending_verification"
+    can_prefill: bool = False
 
 
 class PrescriptionCandidatesResponse(BaseModel):

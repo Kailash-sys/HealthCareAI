@@ -26,7 +26,7 @@ from app.schemas.medicine_knowledge import (
     SourceConflict,
     SourceRecord,
 )
-from app.services import medicine_dataset, medicine_sources
+from app.services import fixed_medicine_db, medicine_dataset, medicine_sources
 from app.services.groq_service import generate_medicine_explanation
 
 logger = logging.getLogger(__name__)
@@ -272,6 +272,18 @@ async def get_medicine_information_async(
     cleaned_query = " ".join((medicine_name or "").strip().split())
     if not cleaned_query:
         raise MedicineNotFoundError("Medicine name must not be empty.")
+
+    # Priority 1: Search the curated fixed CSV database (`data/medicine_database.csv`)
+    if not (set_id and set_id.strip()):
+        fixed_rec = fixed_medicine_db.find_fixed_medicine(cleaned_query)
+        if fixed_rec is not None:
+            return await _assemble_fixed_csv_response(
+                query=cleaned_query,
+                rec=fixed_rec,
+                expected_strength=expected_strength,
+                expected_dosage_form=expected_dosage_form,
+                include_explanation=include_explanation,
+            )
 
     query_strengths = medicine_dataset.extract_strength_tokens(
         f"{cleaned_query} {expected_strength or ''}"
@@ -658,4 +670,132 @@ async def _assemble_response(
         if exp_warning:
             resp_dict["warnings"].append(exp_warning)
 
+    return MedicineKnowledgeResponse(**resp_dict)
+
+
+async def _assemble_fixed_csv_response(
+    query: str,
+    rec: dict[str, Any],
+    expected_strength: str | None,
+    expected_dosage_form: str | None,
+    include_explanation: bool,
+) -> MedicineKnowledgeResponse:
+    """Build standardized MedicineKnowledgeResponse directly from `data/medicine_database.csv`."""
+    ver_status = rec.get("verification_status") or "needs_verification"
+    if ver_status == "verified":
+        match_status = "verified"
+        match_confidence = "high"
+    elif ver_status == "partially_verified":
+        match_status = "possible"
+        match_confidence = "medium"
+    else:
+        match_status = "unverified"
+        match_confidence = "low"
+
+    warnings: list[str] = []
+    if ver_status != "verified":
+        warnings.append(
+            f"Record '{rec['medicine_name']}' is marked '{ver_status}' in the local medicine database."
+        )
+
+    active_ingredients = rec.get("active_ingredients_list") or (
+        [rec["active_ingredient"]] if rec.get("active_ingredient") else []
+    )
+    strength_list = [rec["strength"]] if rec.get("strength") else []
+    source_urls = rec.get("source_urls_list") or (
+        [rec["source_url"]] if rec.get("source_url") else []
+    )
+    source_name = rec.get("source_name") or "Local Medicine Database (CSV)"
+    provided_fields = [
+        k for k in (
+            "medicine_name",
+            "active_ingredient",
+            "strength",
+            "dosage_form",
+            "typical_dosage",
+            "usage",
+            "how_typically_taken",
+            "common_side_effects",
+            "overdose_information",
+            "storage_and_handling",
+            "emergency_info",
+            "safety_warnings",
+        )
+        if rec.get(k)
+    ]
+    if source_urls:
+        sources = [
+            SourceRecord(
+                name=source_name,
+                url=url,
+                matched_via="fixed_csv",
+                fields_provided=provided_fields,
+            )
+            for url in source_urls
+        ]
+    else:
+        sources = [
+            SourceRecord(
+                name=source_name,
+                url=None,
+                matched_via="fixed_csv",
+                fields_provided=provided_fields,
+            )
+        ]
+
+    if expected_strength and strength_list and rec["strength"].lower() != "needs_verification":
+        if expected_strength.lower().replace(" ", "") not in rec["strength"].lower().replace(" ", ""):
+            warnings.append(
+                f"Prescribed strength '{expected_strength}' differs from database strength '{rec['strength']}'."
+            )
+    if expected_dosage_form and rec.get("dosage_form"):
+        if expected_dosage_form.lower() != rec["dosage_form"].lower():
+            warnings.append(
+                f"Prescribed dosage form '{expected_dosage_form}' differs from database form '{rec['dosage_form']}'."
+            )
+
+    emergency_combined = rec.get("emergency_info")
+    overdose_info = rec.get("overdose_information")
+
+    resp_dict: dict[str, Any] = {
+        "success": True,
+        "medicine_id": rec["medicine_id"],
+        "query": query,
+        "matched_product": rec["medicine_name"],
+        "match_status": match_status,
+        "match_confidence": match_confidence,
+        "verification_status": ver_status,
+        "active_ingredients": active_ingredients,
+        "strength": strength_list,
+        "dosage_form": rec.get("dosage_form"),
+        "typical_dosage": rec.get("typical_dosage"),
+        "overdose_information": overdose_info,
+        "manufacturer": rec.get("manufacturer"),
+        "country": None,
+        "medication_type": rec.get("dosage_form"),
+        "used_for": rec.get("usage"),
+        "safety_and_risks": {
+            "warnings": rec.get("safety_warnings") or NA,
+            "side_effects": rec.get("common_side_effects") or NA,
+            "overdose_information": overdose_info or NA,
+        },
+        "boxed_warnings": None,
+        "contraindications": None,
+        "side_effects": rec.get("common_side_effects"),
+        "how_typically_taken": rec.get("how_typically_taken"),
+        "storage_and_handling": rec.get("storage_and_handling"),
+        "emergency_info": emergency_combined,
+        "sources": sources,
+        "source_urls": source_urls,
+        "label_date": None,
+        "source_conflicts": [],
+        "warnings": warnings,
+        "candidates": [],
+        "field_provenance": {
+            "source_type": "fixed_csv",
+            "matched_product": source_name,
+        },
+        "ai_explanation": None,
+    }
+    resp_dict["missing_fields"] = _build_missing_fields(resp_dict)
     return MedicineKnowledgeResponse(**resp_dict)

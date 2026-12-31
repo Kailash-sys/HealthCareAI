@@ -24,3 +24,11 @@ export async function getPrescriptionById(prescriptionId) {
   const { data } = await apiClient.get(`/prescription/${prescriptionId}`)
   return data
 }
+
+export async function verifyPrescriptionMedicine(prescriptionId, medicineIndex, payload) {
+  const { data } = await apiClient.patch(
+    `/prescription/${prescriptionId}/medicines/${medicineIndex}/verify`,
+    payload
+  )
+  return data
+}

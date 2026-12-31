@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import {
   Bell,
   Check,
@@ -71,6 +72,7 @@ const EMPTY_FORM = {
 export function RemindersPage() {
   const { role } = useAuth()
   const isCaregiver = role === 'caregiver'
+  const [searchParams] = useSearchParams()
 
   // Caregiver patient selector
   const [authorizedPatients, setAuthorizedPatients] = useState([])
@@ -147,12 +149,38 @@ export function RemindersPage() {
         listPrescriptions()
           .then((res) => { if (active) setPrescriptions(res?.prescriptions || []) })
           .catch(() => {})
+
+        const qpRxId = searchParams.get('prescriptionId')
+        const qpMedIdx = searchParams.get('medicineIndex')
+        if (qpRxId) {
+          getPrescriptionReminderCandidates(qpRxId)
+            .then((res) => {
+              if (!active) return
+              const cands = res?.candidates || []
+              setRxCandidates(cands)
+              setForm((prev) => ({ ...prev, prescription_id: qpRxId }))
+              const targetIdx = qpMedIdx !== null ? Number(qpMedIdx) : 0
+              const chosen = cands.find((c) => c.medicine_index === targetIdx && c.can_prefill)
+              if (chosen) {
+                setForm((prev) => ({
+                  ...prev,
+                  prescription_id: qpRxId,
+                  medicine_name: chosen.medicine_name || prev.medicine_name,
+                  strength: chosen.strength || '',
+                  dosage_form: chosen.dosage_form || '',
+                  prescribed_dose: chosen.prescribed_dose || '',
+                  instructions: chosen.instructions || '',
+                }))
+              }
+            })
+            .catch(() => {})
+        }
         await loadAllData(null)
       }
     }
     init()
     return () => { active = false }
-  }, [isCaregiver, loadAllData])
+  }, [isCaregiver, loadAllData, searchParams])
 
   const handlePatientSwitch = async (pid) => {
     setSelectedPatientId(pid)
@@ -422,16 +450,26 @@ export function RemindersPage() {
 
                   {rxCandidates.length > 0 && (
                     <div className="mt-2.5 flex flex-wrap gap-2">
-                      {rxCandidates.map((cand, idx) => (
-                        <button
-                          key={idx}
-                          type="button"
-                          onClick={() => applyCandidate(cand)}
-                          className="rounded-full border border-sky-300 bg-white px-3 py-1 text-xs font-semibold text-sky-900 hover:bg-sky-100"
-                        >
-                          Use: {cand.medicine_name} {cand.strength ? `(${cand.strength})` : ''}
-                        </button>
-                      ))}
+                      {rxCandidates.map((cand, idx) =>
+                        cand.can_prefill ? (
+                          <button
+                            key={idx}
+                            type="button"
+                            onClick={() => applyCandidate(cand)}
+                            className="rounded-full border border-emerald-300 bg-white px-3 py-1 text-xs font-semibold text-emerald-900 hover:bg-emerald-50"
+                          >
+                            Use Verified: {cand.medicine_name} {cand.strength ? `(${cand.strength})` : ''}
+                          </button>
+                        ) : (
+                          <span
+                            key={idx}
+                            title="Verify this medicine in the Prescription Reader before creating a reminder"
+                            className="rounded-full border border-amber-300 bg-amber-50 px-3 py-1 text-xs font-medium text-amber-950"
+                          >
+                            {cand.medicine_name} (Verify in Prescription Reader first)
+                          </span>
+                        )
+                      )}
                     </div>
                   )}
                 </div>

@@ -24,6 +24,9 @@ logger = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    from app.services.fixed_medicine_db import load_fixed_database
+
+    load_fixed_database()
     bg_scheduler = None
     if ENABLE_EMBEDDED_SCHEDULER:
         try:

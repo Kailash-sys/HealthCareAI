@@ -53,13 +53,17 @@ class MedicineAIExplanation(BaseModel):
 
 class MedicineKnowledgeResponse(BaseModel):
     success: bool = True
+    medicine_id: str | None = None
     query: str
     matched_product: str | None = None
     match_status: Literal["verified", "possible", "unverified"] = "unverified"
     match_confidence: Literal["high", "medium", "low"] = "low"
+    verification_status: str | None = None
     active_ingredients: list[str] = Field(default_factory=list)
     strength: list[str] = Field(default_factory=list)
     dosage_form: str | None = None
+    typical_dosage: str | None = None
+    overdose_information: str | None = None
     manufacturer: str | None = None
     country: str | None = None
     medication_type: str | None = None
@@ -102,3 +106,28 @@ class MedicineExplainResponse(BaseModel):
     match_status: str = "unverified"
     ai_explanation: MedicineAIExplanation | None = None
     warnings: list[str] = Field(default_factory=list)
+
+
+class FixedMedicineRecord(BaseModel):
+    medicine_id: str
+    medicine_name: str
+    manufacturer: str | None = None
+    active_ingredient: str | None = None
+    strength: str | None = None
+    dosage_form: str | None = None
+    typical_dosage: str | None = None
+    how_typically_taken: str | None = None
+    usage: str | None = None
+    emergency_info: str | None = None
+    storage_and_handling: str | None = None
+    safety_warnings: str | None = None
+    common_side_effects: str | None = None
+    overdose_information: str | None = None
+    source_name: str | None = None
+    source_url: str | None = None
+    verification_status: Literal["verified", "partially_verified", "needs_verification"] = "needs_verification"
+
+
+class FixedMedicineListResponse(BaseModel):
+    count: int
+    medicines: list[FixedMedicineRecord] = Field(default_factory=list)

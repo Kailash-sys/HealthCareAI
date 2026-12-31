@@ -2,11 +2,14 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from app.core.security import AuthenticatedUser, get_current_user
 from app.schemas.medicine_knowledge import (
+    FixedMedicineListResponse,
+    FixedMedicineRecord,
     MedicineExplainRequest,
     MedicineExplainResponse,
     MedicineKnowledgeResponse,
     MedicineSearchRequest,
 )
+from app.services import fixed_medicine_db
 from app.services.groq_service import generate_medicine_explanation
 from app.services.medicine_knowledge_service import (
     MedicineNotFoundError,
@@ -99,3 +102,35 @@ async def explain_medicine_knowledge(
         ai_explanation=explanation,
         warnings=warnings,
     )
+
+
+@router.get(
+    "/fixed",
+    response_model=FixedMedicineListResponse,
+    status_code=status.HTTP_200_OK,
+)
+def list_fixed_medicines(
+    current_user: AuthenticatedUser = Depends(get_current_user),
+):
+    """List all records in the curated fixed medicine database (`data/medicine_database.csv`)."""
+    records = fixed_medicine_db.load_fixed_database()
+    return FixedMedicineListResponse(count=len(records), medicines=records)
+
+
+@router.get(
+    "/fixed/{identifier}",
+    response_model=FixedMedicineRecord,
+    status_code=status.HTTP_200_OK,
+)
+def get_fixed_medicine_by_id_or_name(
+    identifier: str,
+    current_user: AuthenticatedUser = Depends(get_current_user),
+):
+    """Search the fixed medicine database by exact `medicine_id` or `medicine_name` (case-insensitive)."""
+    rec = fixed_medicine_db.find_fixed_medicine(identifier)
+    if rec is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Medicine not available in local database",
+        )
+    return rec

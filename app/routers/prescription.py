@@ -2,15 +2,18 @@ import logging
 from pathlib import Path
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 
-from app.core.security import AuthenticatedUser, get_current_user
+from app.core.security import AuthenticatedUser, get_current_user, require_roles
 from app.database.connection import get_supabase
 from app.schemas.prescription import (
     PrescriptionListResponse,
+    PrescriptionMedicineVerifyRequest,
+    PrescriptionMedicineVerifyResponse,
     PrescriptionSingleResponse,
     PrescriptionUploadResponse,
     QwenHealthResponse,
 )
 from app.services.prescription_enrichment_service import enrich_prescription_medicines
+from app.services.relationship_service import utc_now_iso
 from app.services.qwen_service import (
     QwenInvalidResponseError,
     QwenTimeoutError,
@@ -231,3 +234,139 @@ def get_my_prescription(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Unable to retrieve prescription.",
         )
+
+
+@router.patch(
+    "/{prescription_id}/medicines/{medicine_index}/verify",
+    response_model=PrescriptionMedicineVerifyResponse,
+    status_code=status.HTTP_200_OK,
+)
+def verify_or_correct_prescription_medicine(
+    prescription_id: str,
+    medicine_index: int,
+    payload: PrescriptionMedicineVerifyRequest,
+    current_user: AuthenticatedUser = Depends(require_roles("patient")),
+):
+    """
+    Allow the owning patient to review, optionally correct OCR fields, and mark
+    an extracted medicine as `verified` or `correction_required`.
+    Preserves `original_ocr_snapshot` and never alters reference label data.
+    """
+    if medicine_index < 0:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Invalid medicine index.",
+        )
+
+    supabase = get_supabase(access_token=current_user.access_token)
+    existing = (
+        supabase.table(PRESCRIPTIONS_TABLE)
+        .select("*")
+        .eq("id", prescription_id)
+        .eq("user_id", current_user.id)
+        .limit(1)
+        .execute()
+    )
+    if not existing.data:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Prescription not found.",
+        )
+
+    row = existing.data[0]
+    medicines = list(row.get("medicines") or [])
+    if medicine_index >= len(medicines):
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Medicine entry not found in this prescription.",
+        )
+
+    item = dict(medicines[medicine_index])
+
+    # Preserve original OCR output untouched before any patient edits
+    if not item.get("original_ocr_snapshot"):
+        item["original_ocr_snapshot"] = {
+            "medicine_name": item.get("medicine_name", ""),
+            "dosage": item.get("dosage", ""),
+            "frequency": item.get("frequency", ""),
+            "duration": item.get("duration", ""),
+            "instructions": item.get("instructions", ""),
+            "extracted_strength": item.get("extracted_strength"),
+            "extracted_dosage_form": item.get("extracted_dosage_form"),
+        }
+
+    snapshot = item["original_ocr_snapshot"]
+    editable_fields = (
+        "medicine_name",
+        "dosage",
+        "frequency",
+        "duration",
+        "instructions",
+        "extracted_strength",
+        "extracted_dosage_form",
+    )
+    was_edited = bool(item.get("patient_corrected", False))
+    payload_dict = payload.model_dump(exclude_none=True)
+
+    for field in editable_fields:
+        if field in payload_dict:
+            new_val = payload_dict[field]
+            if isinstance(new_val, str):
+                new_val = new_val.strip()
+            item[field] = new_val
+            if new_val != snapshot.get(field):
+                was_edited = True
+
+    # Keep prescribed_instructions (Section A) synchronized with patient-reviewed fields
+    prescribed = dict(item.get("prescribed_instructions") or {})
+    prescribed["medicine_name_as_written"] = item.get("medicine_name", "")
+    prescribed["prescribed_strength"] = item.get("extracted_strength")
+    prescribed["prescribed_dosage_form"] = item.get("extracted_dosage_form")
+    prescribed["prescribed_frequency"] = item.get("frequency", "")
+    prescribed["prescribed_duration"] = item.get("duration", "")
+    prescribed["instructions"] = item.get("instructions", "")
+    item["prescribed_instructions"] = prescribed
+
+    now_iso = utc_now_iso()
+    item["verified_by"] = current_user.id
+    item["verified_at"] = now_iso
+    item["patient_corrected"] = was_edited
+
+    if payload.correction_notes is not None:
+        item["correction_notes"] = payload.correction_notes.strip() or None
+
+    if payload.action == "request_correction":
+        item["verification_status"] = "correction_required"
+        item["patient_corrected"] = True
+        msg = "Medicine flagged as correction required."
+    else:
+        item["verification_status"] = "verified"
+        item["is_unclear"] = False
+        msg = "Medicine verified by patient."
+
+    medicines[medicine_index] = item
+
+    try:
+        updated = (
+            supabase.table(PRESCRIPTIONS_TABLE)
+            .update({"medicines": medicines})
+            .eq("id", prescription_id)
+            .eq("user_id", current_user.id)
+            .execute()
+        )
+        if not updated.data:
+            raise RuntimeError("Empty update response from Supabase")
+    except Exception:
+        logger.exception("Error saving medicine verification for prescription %s", prescription_id)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Unable to save medicine verification.",
+        )
+
+    return {
+        "success": True,
+        "message": msg,
+        "prescription_id": prescription_id,
+        "medicine_index": medicine_index,
+        "medicine": item,
+    }

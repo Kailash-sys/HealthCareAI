@@ -78,6 +78,20 @@ async def _enrich_single_medicine(
         "match_status": "unverified",
         "verification_warnings": [],
         "ai_explanation": None,
+        "verification_status": "pending_verification",
+        "verified_by": None,
+        "verified_at": None,
+        "patient_corrected": False,
+        "correction_notes": None,
+        "original_ocr_snapshot": {
+            "medicine_name": med_name,
+            "dosage": dosage,
+            "frequency": frequency,
+            "duration": duration,
+            "instructions": instructions,
+            "extracted_strength": extracted_strength,
+            "extracted_dosage_form": extracted_form,
+        },
     }
 
     # Rule: If OCR confidence is low or medicine name is unclear, do NOT guess a similar medicine
@@ -103,7 +117,7 @@ async def _enrich_single_medicine(
         )
     except MedicineNotFoundError:
         base_item["verification_warnings"].append(
-            f"No matching reference record found for '{med_name}'. Confirm details with a pharmacist."
+            f"Medicine not available in local database ('{med_name}'). Confirm details with a pharmacist."
         )
         return base_item
     except MedicineSourceUnavailableError as exc:
@@ -131,8 +145,10 @@ async def _enrich_single_medicine(
         has_form_conflict = any(c.field == "dosage_form" for c in knowledge.source_conflicts)
         base_item["dosage_form_match"] = not has_form_conflict and bool(knowledge.dosage_form)
 
-    # Generate Groq simple explanation if we have at least a matched product or ingredients
-    if knowledge.matched_product or knowledge.active_ingredients:
+    # Generate Groq simple explanation only for external non-CSV sources
+    # (CSV records must never be replaced or supplemented with Groq-generated text).
+    is_fixed_csv = knowledge.field_provenance.get("source_type") == "fixed_csv"
+    if not is_fixed_csv and (knowledge.matched_product or knowledge.active_ingredients):
         explanation, exp_warn = await generate_medicine_explanation(
             medicine_info=ref_dict,
             prescribed_context=prescribed_section,
@@ -166,6 +182,8 @@ async def enrich_prescription_medicines(
             logger.warning("Prescription enrichment task failed: %s", type(res).__name__)
             fallback = dict(orig)
             fallback["match_status"] = "unverified"
+            fallback["verification_status"] = "pending_verification"
+            fallback["patient_corrected"] = False
             fallback["verification_warnings"] = [
                 "Reference lookup failed for this item; returning OCR data only."
             ]
